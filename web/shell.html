@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>sm64coopdx (web)</title>
+<style>
+  /* Look and feel follows the CoopDX main menu (dark translucent panel, flat dark buttons, blue hover border) */
+  @font-face { font-family: "Mario64"; src: url("https://raw.githubusercontent.com/lUKETHENUKE728/SiteFonts/main/Mario64.ttf") format("truetype"); font-display: swap; }
+  :root { color-scheme: dark; --text:#dcdcdc; --muted:#9b9bab; --btn:#161616; --btn-hover:#505050; --btn-down:#646464;
+          --border:#4b4b4b; --accent:#0078d7; --accent-dark:#005499; --panel:rgba(0,0,0,.9); --gold:#ffd633; }
+  * { box-sizing:border-box; }
+  html, body { margin:0; height:100%; color:var(--text); font-family:"Mario64", system-ui, sans-serif; letter-spacing:.02em; }
+  body { background: radial-gradient(ellipse at 50% 18%, #3a5d96 0%, #243b66 38%, #121a2d 75%, #0a0d16 100%) fixed; }
+  body::before { content:""; position:fixed; inset:0; pointer-events:none; opacity:.35;
+                 background: repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 2px, transparent 2px 4px); }
+  #setup { position:relative; width:min(540px, 94vw); margin:4vh auto; padding:22px 26px 20px; background:var(--panel);
+           border:2px solid rgba(0,0,0,.8); border-radius:8px; box-shadow:0 10px 50px rgba(0,0,0,.6); }
+  #logo { display:block; width:min(440px, 86%); margin:-6px auto 0; filter:drop-shadow(0 4px 6px rgba(0,0,0,.5)); }
+  #webport { text-align:center; color:var(--gold); font-size:30px; margin:2px 0 16px; text-shadow:2px 2px 0 #5a3a00, 0 0 12px rgba(255,200,0,.25); }
+  .btn { display:flex; align-items:center; justify-content:center; width:100%; height:56px; margin:0 0 10px; padding:0 14px;
+         background:var(--btn); color:var(--text); border:2px solid var(--border); border-radius:4px; font:inherit; font-size:20px;
+         cursor:pointer; user-select:none; transition:background .08s, border-color .08s; text-align:center; }
+  .btn:hover, .btn:focus-visible { background:var(--btn-hover); border-color:var(--accent); outline:none; }
+  .btn:active { background:var(--btn-down); border-color:var(--accent-dark); }
+  .btn:disabled { color:#8c8c8c; background:#101010; border-color:#333; cursor:default; }
+  .btn.back { background:#2a1414; }
+  .btn.back:hover { background:#5a2323; }
+  .row { display:flex; gap:10px; } .row .btn { margin-bottom:10px; }
+  input[type=text] { width:100%; height:44px; margin:0 0 10px; padding:0 12px; background:#0d0d0d; color:var(--text); font:inherit; font-size:18px;
+                     border:2px solid var(--border); border-radius:4px; }
+  input[type=text]:focus { outline:none; border-color:var(--accent); }
+  label.field { display:block; margin:8px 0 4px; color:var(--text); font-size:16px; }
+  #status { min-height:1.5em; margin:2px 0 4px; text-align:center; font-size:16px; }
+  #err { min-height:1.2em; text-align:center; color:#ff8a8a; font-size:15px; }
+  .note { color:var(--muted); font-size:13px; line-height:1.5; text-align:center; font-family:system-ui, sans-serif; letter-spacing:0; }
+  .note a { color:#6cb6ff; }
+  #mp { display:none; } #mp.open { display:block; }
+  progress { width:100%; height:10px; margin:2px 0 8px; accent-color:var(--accent); }
+  #game { display:none; position:fixed; inset:0; background:#000; }
+  canvas { width:100%; height:100%; display:block; outline:none; }
+  #sound { display:none; position:fixed; left:50%; bottom:18px; transform:translateX(-50%); padding:8px 16px; border-radius:20px;
+           background:rgba(0,0,0,.75); color:#fff; font-size:14px; z-index:10; cursor:pointer; }
+  #room { display:none; position:fixed; left:50%; top:10px; transform:translateX(-50%); padding:7px 16px; border:2px solid var(--border);
+          border-radius:4px; background:rgba(0,0,0,.8); color:var(--text); font-size:16px; z-index:10; cursor:pointer; }
+  #room b { color:var(--gold); }
+</style>
+</head>
+<body>
+<div id="setup">
+  <img id="logo" src="logo.png" alt="SM64 CoOp DX">
+  <div id="webport">WEB PORT!!</div>
+
+  <div id="main">
+    <label class="btn" for="rom" id="romBtn">Choose ROM</label>
+    <input id="rom" type="file" accept=".z64,.n64,.v64" hidden>
+    <button class="btn" id="start" disabled>Start</button>
+    <button class="btn" id="mpToggle">Multiplayer (WebCoop)</button>
+    <div id="mp">
+      <label class="field" for="relay">Relay server address</label>
+      <input id="relay" type="text" placeholder="wss://your-relay.onrender.com" spellcheck="false" autocomplete="off">
+      <div class="row">
+        <button class="btn" id="relayTest">Test relay</button>
+        <button class="btn" id="relaySave">Save</button>
+      </div>
+      <div id="relayMsg" class="note"></div>
+      <div class="note">Free and no account needed to play. One person runs the relay once (see MULTIPLAYER.md), then everyone pastes its address here. In the game: Host or Join, and share the room code.</div>
+    </div>
+    <button class="btn back" id="forget" hidden>Forget saved ROM</button>
+  </div>
+
+  <progress id="prog" value="0" max="1" hidden></progress>
+  <div id="status">Loading engine...</div>
+  <div id="err"></div>
+  <div class="note">Your ROM never leaves this browser. Saves persist here too. Alt+Enter toggles fullscreen.</div>
+</div>
+<div id="room" title="Click to copy the invite link"></div>
+<div id="sound">🔇 Click or press a key to enable sound</div>
+<div id="game"><canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas></div>
+
+<script>
+// Browsers keep audio suspended until a user gesture. Track every AudioContext the engine (SDL2) creates
+// and resume them on any interaction; show a hint while sound is still locked.
+(function () {
+  const Ctx = window.AudioContext || window.webkitAudioContext;
+  if (!Ctx) return;
+  const ctxs = [];
+  function Wrapped(...a) { const c = new Ctx(...a); ctxs.push(c); return c; }
+  Wrapped.prototype = Ctx.prototype;
+  window.AudioContext = Wrapped; window.webkitAudioContext = Wrapped;
+  const hint = () => document.getElementById('sound');
+  function update() {
+    const locked = ctxs.some(c => c.state !== 'running');
+    const h = hint(); if (h) h.style.display = (locked && window.__gameStarted) ? 'block' : 'none';
+  }
+  function resume() { ctxs.forEach(c => { if (c.state !== 'running') c.resume().then(update, () => {}); }); update(); }
+  ['pointerdown', 'mousedown', 'keydown', 'touchend', 'click'].forEach(e => addEventListener(e, resume, true));
+  setInterval(update, 500);
+  window.__resumeAudio = resume;
+})();
+</script>
+<script>
+// WebCoop: browser side of the multiplayer transport. The game (WASM) calls these through EM_JS.
+(function () {
+  const LS = 'webcoop_relay';
+  function normRelay(u) {
+    u = (u || '').trim().replace(/\/+$/, '').replace(/\/ws$/, '');
+    if (!u) return '';
+    if (/^https:\/\//i.test(u)) u = 'wss://' + u.slice(8);
+    else if (/^http:\/\//i.test(u)) u = 'ws://' + u.slice(7);
+    else if (!/^wss?:\/\//i.test(u)) u = 'wss://' + u;
+    return u;
+  }
+  const WC = window.WebCoop = {
+    state: 0, id: 0, ws: null, q: [], pending: [], err: '', room: '',
+    normRelay,
+    relay() { return normRelay(localStorage.getItem(LS) || ''); },
+    connect(room, isHost) {
+      this.close();
+      this.q = []; this.pending = []; this.err = ''; this.room = room; this.id = 0;
+      const base = this.relay();
+      if (!base) { this.err = 'Set the relay server address on the start page first (Multiplayer, then paste it).'; this.state = 3; return 0; }
+      this.state = 1;
+      let ws;
+      try { ws = new WebSocket(base + '/ws?room=' + encodeURIComponent(room) + '&role=' + (isHost ? 'host' : 'join')); }
+      catch (e) { this.err = 'Bad relay address.'; this.state = 3; return 0; }
+      ws.binaryType = 'arraybuffer';
+      this.ws = ws;
+      ws.onmessage = (ev) => {
+        if (typeof ev.data === 'string') {
+          let j; try { j = JSON.parse(ev.data); } catch (e) { return; }
+          if (j.t === 'welcome') { WC.id = j.id; WC.state = 2; WC.pending.splice(0).forEach(f => ws.send(f)); }
+          else if (j.t === 'error') { WC.err = j.m || 'Relay error.'; WC.state = 3; }
+          return;
+        }
+        const u8 = new Uint8Array(ev.data);
+        if (u8.length < 3 || WC.q.length > 512) return;
+        WC.q.push({ src: u8[0] | (u8[1] << 8), data: u8.subarray(2) });
+      };
+      ws.onclose = () => { if (WC.ws === ws && WC.state !== 3) { WC.err = WC.err || 'Disconnected from the relay.'; WC.state = 3; } };
+      ws.onerror = () => { if (WC.ws === ws) { WC.err = WC.err || 'Could not reach the relay. It may be asleep: test it on the start page.'; WC.state = 3; } };
+      return 0;
+    },
+    send(dest, bytes) {
+      if (!this.ws || this.state === 3) return -1;
+      const f = new Uint8Array(2 + bytes.length);
+      f[0] = dest & 255; f[1] = (dest >> 8) & 255; f.set(bytes, 2);
+      if (this.state === 2) this.ws.send(f);
+      else if (this.pending.length < 256) this.pending.push(f);
+      return 0;
+    },
+    next() { return this.q.shift(); },
+    close() {
+      const ws = this.ws; this.ws = null; this.state = 0;
+      if (ws) { ws.onclose = ws.onerror = ws.onmessage = null; try { ws.close(); } catch (e) {} }
+      const r = document.getElementById('room'); if (r) r.style.display = 'none';
+    },
+    announce(code) {
+      const r = document.getElementById('room'); if (!r) return;
+      r.innerHTML = 'WebCoop room: <b>' + code + '</b> (click to copy invite link)';
+      r.style.display = 'block';
+      r.onclick = () => {
+        const link = location.origin + location.pathname + '?room=' + encodeURIComponent(code);
+        (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(
+          () => { r.innerHTML = 'Invite link copied! Room <b>' + code + '</b>'; },
+          () => { r.innerHTML = 'Room <b>' + code + '</b> - ' + link; });
+      };
+    }
+  };
+
+  // ---- start page controls ----
+  const $ = (id) => document.getElementById(id);
+  document.addEventListener('DOMContentLoaded', () => {
+    $('relay').value = localStorage.getItem(LS) || '';
+    $('mpToggle').addEventListener('click', () => $('mp').classList.toggle('open'));
+    const msg = (t, bad) => { $('relayMsg').textContent = t; $('relayMsg').style.color = bad ? '#ff8a8a' : '#9be39b'; };
+    $('relaySave').addEventListener('click', () => {
+      const v = normRelay($('relay').value);
+      localStorage.setItem(LS, v); $('relay').value = v;
+      msg(v ? 'Saved.' : 'Cleared.', false);
+    });
+    $('relayTest').addEventListener('click', async () => {
+      const v = normRelay($('relay').value);
+      if (!v) { msg('Paste the relay address first.', true); return; }
+      localStorage.setItem(LS, v); $('relay').value = v;
+      const http = v.replace(/^wss:/, 'https:').replace(/^ws:/, 'http:') + '/health';
+      msg('Contacting the relay... a sleeping free server can take up to a minute to wake up.', false);
+      const t0 = Date.now();
+      try {
+        const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 90000);
+        const r = await fetch(http, { signal: ctl.signal, cache: 'no-store' }); clearTimeout(to);
+        msg(r.ok ? 'Relay is online (' + Math.round((Date.now() - t0) / 100) / 10 + 's). You are good to go!' : 'The relay answered with an error (' + r.status + ').', !r.ok);
+      } catch (e) { msg('Could not reach the relay. Check the address and that the service is running.', true); }
+    });
+    const invite = new URLSearchParams(location.search).get('room');
+    if (invite) {
+      $('err').style.color = '#ffd633';
+      $('err').textContent = 'Invite to room ' + invite.toUpperCase() + ': press Start, then Join and enter the code.';
+      if (!WC.relay()) $('mp').classList.add('open');
+    }
+  });
+})();
+</script>
+<script>
+const $ = (id) => document.getElementById(id);
+const ROM_PATH = '/persist/baserom.us.z64';
+const ROM_MD5 = '20b854b239203baf6c961b850a4a51a2';
+let runtimeReady = false, haveRom = false;
+
+function setStatus(t) { $('status').textContent = t; }
+function fail(t) { $('err').textContent = t; }
+function refresh() { $('start').disabled = !(runtimeReady && haveRom); $('forget').hidden = !haveRom; }
+
+// Convert .v64 (byte-swapped) / .n64 (little-endian) to .z64 (big-endian)
+function toZ64(buf) {
+  const u8 = new Uint8Array(buf), m = (u8[0] << 24 | u8[1] << 16 | u8[2] << 8 | u8[3]) >>> 0;
+  if (m === 0x80371240) return u8;
+  if (m === 0x37804012) { for (let i = 0; i + 1 < u8.length; i += 2) { const t = u8[i]; u8[i] = u8[i+1]; u8[i+1] = t; } return u8; }
+  if (m === 0x40123780) { for (let i = 0; i + 3 < u8.length; i += 4) { let t = u8[i]; u8[i] = u8[i+3]; u8[i+3] = t; t = u8[i+1]; u8[i+1] = u8[i+2]; u8[i+2] = t; } return u8; }
+  return null;
+}
+
+// Tiny MD5 so we can verify the ROM before handing it to the engine (public-domain style implementation)
+function md5(bytes) {
+  function rl(x, c) { return (x << c) | (x >>> (32 - c)); }
+  const K = new Int32Array(64), S = [7,12,17,22,5,9,14,20,4,11,16,23,6,10,15,21];
+  for (let i = 0; i < 64; i++) K[i] = Math.floor(Math.abs(Math.sin(i + 1)) * 4294967296) | 0;
+  const n = bytes.length, padLen = (((n + 8) >> 6) + 1) << 6, m = new Uint8Array(padLen);
+  m.set(bytes); m[n] = 0x80;
+  const dv = new DataView(m.buffer); dv.setUint32(padLen - 8, (n << 3) >>> 0, true); dv.setUint32(padLen - 4, Math.floor(n / 536870912), true);
+  let a0 = 0x67452301, b0 = 0xefcdab89 | 0, c0 = 0x98badcfe | 0, d0 = 0x10325476;
+  const M = new Int32Array(16);
+  for (let off = 0; off < padLen; off += 64) {
+    for (let i = 0; i < 16; i++) M[i] = dv.getInt32(off + i * 4, true);
+    let A = a0, B = b0, C = c0, D = d0;
+    for (let i = 0; i < 64; i++) {
+      let F, g;
+      if (i < 16) { F = (B & C) | (~B & D); g = i; }
+      else if (i < 32) { F = (D & B) | (~D & C); g = (5 * i + 1) & 15; }
+      else if (i < 48) { F = B ^ C ^ D; g = (3 * i + 5) & 15; }
+      else { F = C ^ (B | ~D); g = (7 * i) & 15; }
+      F = (F + A + K[i] + M[g]) | 0; A = D; D = C; C = B;
+      B = (B + rl(F, S[(i >> 4) * 4 + (i & 3)])) | 0;
+    }
+    a0 = (a0 + A) | 0; b0 = (b0 + B) | 0; c0 = (c0 + C) | 0; d0 = (d0 + D) | 0;
+  }
+  const out = new DataView(new ArrayBuffer(16));
+  [a0, b0, c0, d0].forEach((v, i) => out.setInt32(i * 4, v, true));
+  return [...new Uint8Array(out.buffer)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+function syncFS(populate) {
+  return new Promise((res, rej) => Module.FS.syncfs(populate, (e) => e ? rej(e) : res()));
+}
+
+var Module = {
+  canvas: $('canvas'),
+  noInitialRun: true,                 // we call main() ourselves, once the ROM is in place
+  arguments: ['--savepath', '/persist'],
+  print: (t) => console.log(t),
+  printErr: (t) => console.warn(t),
+  setStatus: (t) => { if (t) setStatus(t); },
+  monitorRunDependencies: (n) => { $('prog').hidden = n === 0; },
+  onRuntimeInitialized: async () => {
+    try {
+      Module.FS.mkdirTree('/persist');
+      Module.FS.mount(Module.IDBFS, {}, '/persist');
+      await syncFS(true);
+      haveRom = Module.FS.analyzePath(ROM_PATH).exists;
+      runtimeReady = true;
+      setStatus(haveRom ? 'Saved ROM found. Ready.' : 'Choose your ROM to begin.');
+    } catch (e) { fail('Storage error: ' + e); }
+    refresh();
+  },
+  onAbort: (w) => fail('Engine crashed: ' + w)
+};
+
+$('rom').addEventListener('change', async (ev) => {
+  const f = ev.target.files[0]; if (!f) return;
+  fail(''); setStatus('Checking ROM…');
+  const z = toZ64(await f.arrayBuffer());
+  if (!z) { fail('That does not look like an N64 ROM.'); return; }
+  if (md5(z) !== ROM_MD5) { fail('This is not the vanilla US (NTSC-U) Super Mario 64 ROM.'); setStatus(''); return; }
+  Module.FS.writeFile(ROM_PATH, z);
+  await syncFS(false);
+  haveRom = true; setStatus('ROM saved in this browser.'); refresh();
+});
+
+$('forget').addEventListener('click', async () => {
+  try { Module.FS.unlink(ROM_PATH); await syncFS(false); } catch (e) {}
+  haveRom = false; setStatus('ROM removed.'); refresh();
+});
+
+$('start').addEventListener('click', () => {
+  $('setup').style.display = 'none'; $('game').style.display = 'block';
+  Module.canvas.focus();
+  window.__gameStarted = true;
+  // flush saves/config to IndexedDB periodically and when the tab is hidden
+  setInterval(() => syncFS(false).catch(() => {}), 15000);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) syncFS(false).catch(() => {}); });
+  addEventListener('beforeunload', () => { try { Module.FS.syncfs(false, () => {}); } catch (e) {} });
+  if (window.__resumeAudio) window.__resumeAudio();
+  Module.callMain(Module.arguments);
+});
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>
